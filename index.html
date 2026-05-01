@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Music Generator</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 60px 24px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 60px;
+    }
+
+    .header h1 {
+      font-size: 3rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, #667eea, #764ba2, #f093fb);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 16px;
+    }
+
+    .header p {
+      font-size: 1.2rem;
+      color: rgba(255,255,255,0.7);
+    }
+
+    .wave-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.1;
+    }
+
+    .main-card {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px;
+      padding: 48px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .input-section {
+      margin-bottom: 32px;
+    }
+
+    .input-section label {
+      display: block;
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.8);
+      margin-bottom: 12px;
+      font-weight: 500;
+    }
+
+    .prompt-input {
+      width: 100%;
+      padding: 20px 24px;
+      background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      color: #fff;
+      font-size: 1.1rem;
+      resize: vertical;
+      min-height: 120px;
+      transition: all 0.3s ease;
+    }
+
+    .prompt-input:focus {
+      outline: none;
+      border-color: #667eea;
+      background: rgba(255,255,255,0.12);
+    }
+
+    .prompt-input::placeholder {
+      color: rgba(255,255,255,0.4);
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .option-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option-group label {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    select {
+      padding: 12px 16px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      color: #fff;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    select:hover {
+      background: rgba(255,255,255,0.12);
+    }
+
+    select option {
+      background: #302b63;
+      color: #fff;
+    }
+
+    .generate-btn {
+      width: 100%;
+      padding: 20px 32px;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      border: none;
+      border-radius: 14px;
+      color: #fff;
+      font-size: 1.2rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .generate-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(102, 126, 234, 0.4);
+    }
+
+    .generate-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .generate-btn .icon {
+      width: 24px;
+      height: 24px;
+    }
+
+    .loading-spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .result-section {
+      margin-top: 40px;
+      display: none;
+    }
+
+    .result-section.visible {
+      display: block;
+      animation: fadeIn 0.5s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-card {
+      background: rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    .result-card h3 {
+      font-size: 1rem;
+      color: rgba(255,255,255,0.7);
+      margin-bottom: 16px;
+    }
+
+    audio {
+      width: 100%;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.2);
+    }
+
+    audio::-webkit-media-controls-panel {
+      background: rgba(255,255,255,0.1);
+    }
+
+    .error-msg {
+      background: rgba(255,82,82,0.2);
+      border: 1px solid rgba(255,82,82,0.4);
+      color: #ff6b6b;
+      padding: 16px 20px;
+      border-radius: 12px;
+      margin-top: 20px;
+      display: none;
+    }
+
+    .error-msg.visible {
+      display: block;
+    }
+
+    .tips {
+      margin-top: 40px;
+      padding: 24px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 16px;
+    }
+
+    .tips h4 {
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.6);
+      margin-bottom: 12px;
+    }
+
+    .tips ul {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+
+    .tips li {
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.5);
+      padding-left: 20px;
+      position: relative;
+    }
+
+    .tips li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: #667eea;
+    }
+
+    .status-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 16px 24px;
+      background: rgba(0,0,0,0.4);
+      backdrop-filter: blur(10px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.6);
+      z-index: 100;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+
+    .status-dot.offline {
+      background: #ef4444;
+    }
+  </style>
+</head>
+<body>
+  <svg class="wave-bg" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <path fill="url(#grad)" d="M0,160L48,176C96,192,192,224,288,213.3C384,203,480,149,576,138.7C672,128,768,160,864,181.3C960,203,1056,213,1152,197.3C1248,181,1344,139,1392,117.3L1440,96L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z">
+      <defs>
+        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" style="stop-color:#667eea"/>
+          <stop offset="100%" style="stop-color:#764ba2"/>
+        </linearGradient>
+      </defs>
+    </path>
+  </svg>
+
+  <div class="container">
+    <div class="header">
+      <h1>AI Music Generator</h1>
+      <p>描述你的音乐想法，AI为你创作</p>
+    </div>
+
+    <div class="main-card">
+      <div class="input-section">
+        <label>描述你想要的音乐</label>
+        <textarea
+          class="prompt-input"
+          id="promptInput"
+          placeholder="例如：轻快的流行音乐，带有钢琴和吉他的旋律，适合咖啡厅背景音乐"
+        ></textarea>
+      </div>
+
+      <div class="options-grid">
+        <div class="option-group">
+          <label>类型</label>
+          <select id="typeSelect" onchange="toggleLyrics()">
+            <option value="instrumental">纯音乐</option>
+            <option value="song">带歌词歌曲</option>
+          </select>
+        </div>
+
+        <div class="option-group">
+          <label>风格</label>
+          <select id="genreSelect">
+            <option value="">自动检测</option>
+            <option value="pop">流行</option>
+            <option value="electronic">电子</option>
+            <option value="classical">古典</option>
+            <option value="jazz">爵士</option>
+            <option value="folk">民谣</option>
+            <option value="rock">摇滚</option>
+            <option value="ambient">氛围</option>
+            <option value="cinematic">电影配乐</option>
+          </select>
+        </div>
+
+        <div class="option-group">
+          <label>乐器</label>
+          <select id="instrumentSelect">
+            <option value="">自动选择</option>
+            <option value="piano">钢琴</option>
+            <option value="guitar">吉他</option>
+            <option value="strings">弦乐</option>
+            <option value="synth">合成器</option>
+            <option value="drums">鼓点</option>
+            <option value="all">全部乐器</option>
+          </select>
+        </div>
+
+        <div class="option-group">
+          <label>节奏</label>
+          <select id="tempoSelect">
+            <option value="">自动</option>
+            <option value="slow">慢速</option>
+            <option value="moderate">中速</option>
+            <option value="fast">快速</option>
+          </select>
+        </div>
+
+        <div class="option-group">
+          <label>心情</label>
+          <select id="moodSelect">
+            <option value="">自动</option>
+            <option value="happy">欢快</option>
+            <option value="melancholic">忧郁</option>
+            <option value="relaxing">放松</option>
+            <option value="energetic">活力</option>
+            <option value="epic">史诗</option>
+            <option value="dreamy">梦幻</option>
+          </select>
+        </div>
+
+        <div class="option-group">
+          <label>人声</label>
+          <select id="vocalSelect">
+            <option value="">自动</option>
+            <option value="male">男声</option>
+            <option value="female">女声</option>
+            <option value="duet">合唱</option>
+            <option value="harmonies">和声</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="input-section" id="lyricsSection" style="display: none;">
+        <label>歌词（可选）</label>
+        <textarea
+          class="prompt-input"
+          id="lyricsInput"
+          style="min-height: 80px;"
+          placeholder="输入歌词，或留空让AI自动生成"
+        ></textarea>
+      </div>
+
+      <button class="generate-btn" id="generateBtn" onclick="generateMusic()">
+        <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+        </svg>
+        <span id="btnText">生成音乐</span>
+      </button>
+
+      <div class="error-msg" id="errorMsg"></div>
+
+      <div class="result-section" id="resultSection">
+        <div class="result-card">
+          <h3>Generated Music</h3>
+          <audio id="audioPlayer" controls></audio>
+        </div>
+      </div>
+
+      <div class="tips">
+        <h4>创作小贴士</h4>
+        <ul>
+          <li>描述越具体，生成效果越好</li>
+          <li>可以指定乐器、节奏、风格和情绪</li>
+          <li>支持中文和英文描述</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-indicator">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Ready</span>
+    </div>
+    <span>Powered by MiniMax Music Gen</span>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:3002/api/generate';
+
+    function toggleLyrics() {
+      const type = document.getElementById('typeSelect').value;
+      const lyricsSection = document.getElementById('lyricsSection');
+      lyricsSection.style.display = type === 'song' ? 'block' : 'none';
+    }
+
+    async function generateMusic() {
+      const prompt = document.getElementById('promptInput').value.trim();
+      const type = document.getElementById('typeSelect').value;
+      const genre = document.getElementById('genreSelect').value;
+      const instrument = document.getElementById('instrumentSelect').value;
+      const tempo = document.getElementById('tempoSelect').value;
+      const mood = document.getElementById('moodSelect').value;
+      const vocal = document.getElementById('vocalSelect').value;
+      const lyrics = document.getElementById('lyricsInput').value.trim();
+
+      if (!prompt) {
+        showError('请输入音乐描述');
+        return;
+      }
+
+      const btn = document.getElementById('generateBtn');
+      const btnText = document.getElementById('btnText');
+      btn.disabled = true;
+      btnText.innerHTML = '<div class="loading-spinner"></div> 生成中...';
+      hideError();
+      document.getElementById('resultSection').classList.remove('visible');
+      updateStatus('generating', 'Generating...');
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt, type, genre, instrument, tempo, mood, vocal, lyrics })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Generation failed');
+        }
+
+        document.getElementById('audioPlayer').src = data.audioUrl;
+        document.getElementById('resultSection').classList.add('visible');
+        updateStatus('ready', 'Ready');
+      } catch (err) {
+        showError(err.message);
+        updateStatus('error', 'Error occurred');
+      } finally {
+        btn.disabled = false;
+        btnText.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg> 生成音乐`;
+      }
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('errorMsg');
+      el.textContent = msg;
+      el.classList.add('visible');
+    }
+
+    function hideError() {
+      document.getElementById('errorMsg').classList.remove('visible');
+    }
+
+    function updateStatus(state, text) {
+      const dot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      statusText.textContent = text;
+      dot.classList.toggle('offline', state === 'error' || state === 'generating');
+    }
+
+    // Check server status on load
+    fetch('http://localhost:3002/api/status')
+      .then(r => r.ok ? updateStatus('ready', 'Server connected') : updateStatus('error', 'Server error'))
+      .catch(() => updateStatus('error', 'Server offline'));
+  </script>
+</body>
+</html>
